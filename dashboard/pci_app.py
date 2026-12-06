@@ -16,9 +16,11 @@ S = RAIZ / "saidas/pci"; K = S / "complementos"; V = S / "validacao"
 NAVY, NAVY2, TEAL, TEAL2, VERMELHO, FUNDO = "#0b3040", "#0f5566", "#0e8a8f", "#7cc3c0", "#b23c1a", "#eaf1f2"
 FONTE = ("Fonte: Precision Data, coorte Nexus Cardiometabólico (SIH/SUS e SIA/SUS, DATASUS), 2022–2025. "
          "Oliveira JCB et al. Pharmacoepidemiol Drug Saf. 2026;35(6):e70391.")
-PERGUNTA = ("Em adultos do SUS após a 1ª angioplastia ou revascularização coronária, qual é o risco de nova revascularização, reinternação "
-            "cardiovascular e óbito hospitalar em 12 meses, quem tem mais risco (chegada tardia, multimorbidade), e quanto uma estratégia "
-            "de prevenção secundária com monitoramento digital de adesão evitaria, a que custo?")
+SEM_REG = "Ausência de registro prévio"
+SEM_REG_LONGO = "ausência de registro de acompanhamento cardiometabólico prévio na Nexus/SUS"
+PERGUNTA = ("Em adultos submetidos à primeira revascularização coronariana registrada no SIH/SUS, qual é a associação entre a "
+            "ausência de registro de acompanhamento cardiometabólico prévio na Nexus/SUS e a multimorbidade com o risco de primeira "
+            "reinternação cardiovascular em até 365 dias após a alta?")
 OUTC = {"cv365": "Reinternação CV 365 d", "cv30": "Reinternação CV 30 d", "cv90": "Reinternação CV 90 d", "nova_rvm": "Nova revascularização",
         "ev_cor": "Novo evento coronário", "ic365": "Internação por IC 365 d", "ob365": "Óbito hospitalar 365 d"}
 br = lambda x, k=0: f"{x:,.{k}f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -58,11 +60,16 @@ div.stButton > button[kind="primary"] {{background:{NAVY}; border-color:{NAVY};}
 def dados():
     cubo = pd.read_csv(S / "cubo_dashboard.csv")
     cubo["ator90"] = cubo.ator90.map({0: "Não", 1: "Sim"})
-    return dict(cubo=cubo, desc=pd.read_csv(S / "descritivo.csv"), ors=pd.read_csv(S / "modelos_or.csv"),
+    out = dict(cubo=cubo, desc=pd.read_csv(S / "descritivo.csv"), ors=pd.read_csv(S / "modelos_or.csv"),
                 par=json.load(open(S / "parametros_markov.json")), res=json.load(open(S / "resumo.json")),
                 mc=pd.read_csv(S / "montecarlo_cenarios.csv"), proc=pd.read_csv(K / "A_tipo_procedimento.csv"),
                 hr=pd.read_csv(K / "B_sobrevida_hr.csv"), cif=pd.read_csv(K / "B_incidencia_acumulada.csv"),
                 val=pd.read_csv(K / "C_validacao_temporal.csv"), fluxo=pd.read_csv(V / "fluxo_selecao.csv"))
+    for k, v in out.items():
+        if isinstance(v, pd.DataFrame):
+            for c in v.select_dtypes("object"):
+                v[c] = v[c].str.replace("Chegada tardia", SEM_REG, regex=False).str.replace("Seguimento prévio", "Com registro prévio", regex=False)
+    return out
 
 
 @st.cache_data
@@ -110,7 +117,7 @@ if "entrega" not in st.session_state:
 def ir(x): st.session_state.entrega = x
 
 topo = st.columns([5.2, 1.4, 1.4], vertical_alignment="center")
-topo[0].markdown('<h1 class="titulo">Do evento agudo à prevenção secundária no SUS</h1>', unsafe_allow_html=True)
+topo[0].markdown('<h1 class="titulo">Trajetória assistencial e reinternação cardiovascular após revascularização coronariana no SUS</h1>', unsafe_allow_html=True)
 topo[1].button("Entrega A · Evidência", on_click=ir, args=("A",), width="stretch", type="primary" if st.session_state.entrega == "A" else "secondary")
 topo[2].button("Entrega B · Retrato", on_click=ir, args=("B",), width="stretch", type="primary" if st.session_state.entrega == "B" else "secondary")
 st.markdown(f'<div class="pergunta"><b>Pergunta:</b> {PERGUNTA}</div>', unsafe_allow_html=True)
@@ -123,7 +130,7 @@ with st.sidebar:
     st.divider()
     st.markdown("**Filtros** (Entrega B)")
     filtros = {c: st.multiselect(r, sorted(cubo[c].dropna().unique()), placeholder="Todos") for c, r in
-               [("regiao", "Região"), ("idade2", "Idade"), ("sexo", "Sexo"), ("entrada", "Entrada no cuidado"),
+               [("regiao", "Região"), ("idade2", "Idade"), ("sexo", "Sexo"), ("entrada", "Registro prévio na Nexus/SUS"),
                 ("multimorb", "Multimorbidade"), ("ator90", "Atorvastatina APAC em 90 d")]}
     desf = st.selectbox("Desfecho dos gráficos", list(OUTC), format_func=OUTC.get)
     st.divider()
@@ -143,8 +150,8 @@ if st.session_state.entrega == "B":
         st.warning("Menos de 10 pacientes no filtro: resultados suprimidos."); st.stop()
     c = st.columns(7)
     kpi(c[0], br(n), "Pacientes (alta viva)", "filtro atual" if any(filtros.values()) else "coorte oficial")
-    for col, k in zip(c[1:6], ["nova_rvm", "ev_cor", "cv30", "cv365", "ob365"]):
-        kpi(col, br(100 * f[k].sum() / n, 1) + "%", OUTC[k], "em 12 meses" if k in ("nova_rvm", "ev_cor") else "")
+    for col, k in zip(c[1:6], ["cv365", "cv30", "nova_rvm", "ev_cor", "ob365"]):
+        kpi(col, br(100 * f[k].sum() / n, 1) + "%", OUTC[k], "desfecho primário" if k == "cv365" else ("em 12 meses" if k in ("nova_rvm", "ev_cor") else ""))
     kpi(c[6], "R$ " + br(f.custo365.sum() / n), "Custo de internação", "por paciente em 12 meses")
 
     st.write("")
@@ -153,9 +160,9 @@ if st.session_state.entrega == "B":
         p = painel("mm", f"{OUTC[desf]} por multimorbidade"); g = por("multimorb")
         p.plotly_chart(barras(g, "pct", "multimorb", ordenar=False), config=CFG, key="g_mm")
     with c[1]:
-        p = painel("en", f"{OUTC[desf]} por entrada no cuidado"); g = por("entrada")
+        p = painel("en", f"{OUTC[desf]} por registro de acompanhamento prévio"); g = por("entrada")
         p.plotly_chart(barras(g, "pct", "entrada"), config=CFG, key="g_en")
-        p.markdown('<div class="nota">Chegada tardia: sem registro cardiometabólico antes de 2022 e sem atendimento no SIA nos 12 meses anteriores.</div>', unsafe_allow_html=True)
+        p.markdown('<div class="nota">Ausência de registro prévio = ausência de registro de acompanhamento cardiometabólico prévio na Nexus/SUS: sem registro cardiometabólico antes de 2022 e sem atendimento no SIA nos 12 meses anteriores.</div>', unsafe_allow_html=True)
     with c[2]:
         p = painel("rg", f"{OUTC[desf]} por região"); g = por("regiao")
         p.plotly_chart(barras(g, "pct", "regiao"), config=CFG, key="g_rg")
@@ -188,7 +195,7 @@ if st.session_state.entrega == "B":
         p.plotly_chart(barras(a, "pct", "regiao", h=215), config=CFG, key="g_at")
         p.markdown(f'<div class="nota"><b>{br(tot, 1)}%</b> no filtro atual. Registro mensal de dispensação da APAC; atenção básica e Farmácia Popular não aparecem.</div>', unsafe_allow_html=True)
 
-    p = painel("sim", "Cenários: prevenção secundária por 1.000 pacientes (Markov + Monte Carlo, 2.000 simulações)")
+    p = painel("sim", "Cenário exploratório (fora da pergunta principal): prevenção secundária por 1.000 pacientes (Markov + Monte Carlo, 2.000 simulações)")
     c = p.columns([1.6, 1, 1, 1, 1.3])
     nome = c[0].selectbox("Cenário", list(CENARIOS)); base = CENARIOS[nome]
     adesao = c[1].slider("Adesão", 0.3, 1.0, float(base["adesao"]), 0.05)
@@ -217,14 +224,14 @@ if st.session_state.entrega == "B":
     mc = D["mc"].set_index(["cenario", "horizonte"])
     app5 = mc.loc[("Atorvastatina + app de adesão (80%)", 5)]
     c = st.columns(4)
-    ins = [("Os primeiros 90 dias", f"{br(g_('todos', 'Todos', 'cv30'), 1)}% reinternam por causa CV em 30 dias e {br(g_('todos', 'Todos', 'cv90'), 1)}% em 90 dias: "
-            "a transição hospital–ambulatório é a janela de maior risco."),
-           ("Multimorbidade", f"Com 3+ grupos de doença, o óbito hospitalar em 12 meses vai de {br(g_('multimorb', '1 grupo', 'ob365'), 1)}% para "
-            f"{br(g_('multimorb', '3+ grupos', 'ob365'), 1)}% e o custo de R$ {br(g_('multimorb', '1 grupo', 'custo365'))} para R$ {br(g_('multimorb', '3+ grupos', 'custo365'))}."),
-           ("Chegada tardia", f"Quem chega sem acompanhamento prévio tem mais nova revascularização (OR {or_('nova_rvm', 'Chegada tardia')}): "
-            "alvo para busca ativa e vínculo com a atenção primária."),
-           ("Prevenção é a oportunidade", f"Só {br(R['pct_ator90'], 1)}% têm atorvastatina pela APAC em 90 dias. No cenário com app de adesão, "
-            f"seriam cerca de {br(app5.eventos_evitados)} eventos evitados por 1.000 pacientes em 5 anos, com economia (simulação).")]
+    ins = [("Desfecho primário", f"{br(g_('todos', 'Todos', 'cv365'), 1)}% tiveram reinternação CV em 365 dias; "
+            f"{br(g_('todos', 'Todos', 'cv30'), 1)}% já nos primeiros 30 dias: a transição do cuidado é a janela de maior risco."),
+           ("Multimorbidade", f"Reinternação CV de {br(g_('multimorb', '1 grupo', 'cv365'), 1)}% (1 grupo) a {br(g_('multimorb', '3+ grupos', 'cv365'), 1)}% (3+ grupos); "
+            f"Fine-Gray aproximado HR {hr_('Fine-Gray', 'multimorb_3+ grupos')}, não conclusivo. Óbito hospitalar 3+ vs 1 grupo: HR {hr_('Cox – óbito', 'multimorb_3+ grupos')}."),
+           (SEM_REG, f"Sem registro de acompanhamento cardiometabólico prévio na Nexus/SUS: HR {hr_('Cox causa', 'entrada_' + SEM_REG)} para reinternação CV "
+            "(Cox). Ausência de registro não comprova ausência real de cuidado."),
+           ("Transição do cuidado", f"Só {br(R['pct_ator90'], 1)}% têm dispensação de atorvastatina pela APAC em 90 dias. Oportunidade para reconciliação "
+            "medicamentosa, orientação farmacêutica e seguimento precoce.")]
     for col, (t, txt) in zip(c, ins):
         col.markdown(f'<div class="ins"><b>{t}</b><br>{txt}</div>', unsafe_allow_html=True)
 
@@ -233,15 +240,16 @@ else:
     c = st.columns([1.25, 1])
     with c[0]:
         p = painel("picot", "Pergunta estruturada (PICOT)")
-        picot = [("P", f"Adultos da coorte Nexus com 1º procedimento coronário registrado no SUS desde 2022 (angioplastia ou revascularização cirúrgica, AIH), "
-                       f"entre 01/2023 e 09/2024: {br(R['n_indice'])} pacientes, {br(R['n_alta'])} com alta viva."),
-                 ("E", f"Chegada tardia (sem registro cardiometabólico antes de 2022 e sem SIA nos 12 meses anteriores; {br(R['pct_tardia'], 1)}%) e multimorbidade (1, 2, 3+ grupos de doença)."),
-                 ("I", "Cenário simulado: atorvastatina 40 mg (efeito CTT) ou polipílula (SECURE), com ou sem app de adesão."),
-                 ("C", f"Cuidado usual observado: {br(R['pct_ator90'], 1)}% com dispensação de atorvastatina pela APAC em até 90 dias."),
-                 ("O", "Nova revascularização (31–365 d), novo evento coronário, reinternação CV (30/90/365 d), óbito hospitalar e custo de AIH; na simulação, eventos evitados e impacto orçamentário."),
-                 ("T", "12 meses de seguimento real (até 09/2025); projeção de 1, 3 e 5 anos.")]
+        picot = [("P", f"Adultos com primeira revascularização coronariana (angioplastia ou cirurgia) registrada no SIH/SUS desde 2022, realizada entre "
+                       f"01/01/2023 e 30/09/2024: {br(R['n_indice'])} pacientes, {br(R['n_alta'])} altas vivas."),
+                 ("E", f"Ausência de registro de acompanhamento cardiometabólico prévio na Nexus/SUS (sem registro cardiometabólico antes de 2022 e sem atendimento "
+                       f"no SIA/SUS nos 12 meses anteriores; {br(R['pct_tardia'], 1)}%) e carga de multimorbidade (2 ou 3+ grupos de doenças)."),
+                 ("C", "Com registro prévio; 1 grupo de doenças."),
+                 ("O", "Primário: primeira reinternação cardiovascular (AIH com CID I00–I99) em até 365 dias após a alta. Secundários: novo evento coronariano, "
+                       "nova revascularização, óbito hospitalar, dispensação de atorvastatina pela APAC e custos hospitalares."),
+                 ("T", "365 dias após a alta (seguimento até 09/2025).")]
         p.markdown('<table class="picot">' + "".join(f'<tr><td class="k">{k}</td><td>{v}</td></tr>' for k, v in picot) + "</table>", unsafe_allow_html=True)
-        p.markdown('<div class="nota">Relevância: a revascularização trata o evento agudo, mas não a doença; o risco de novo evento continua alto e a prevenção secundária é subutilizada.</div>', unsafe_allow_html=True)
+        p.markdown('<div class="nota">“Primeiro procedimento” significa primeiro registro identificado desde 2022, não primeiro procedimento da vida. A revascularização trata a obstrução, mas não substitui o cuidado longitudinal.</div>', unsafe_allow_html=True)
     with c[1]:
         p = painel("fluxo", "Fluxo de seleção da coorte")
         fl = D["fluxo"].copy()
@@ -262,24 +270,24 @@ else:
 - **Índice:** 1ª AIH de angioplastia ou revascularização miocárdica (SIGTAP); 2022 como janela para excluir procedimento prévio.
 - **Desfechos:** reinternação CV = AIH com CID I00–I99 após a alta; nova revascularização a partir do 31º dia; óbito só hospitalar.
 - **Modelos:** regressão logística ajustada (idade, sexo, região, diabetes, IC, diálise, internação prévia, procedimento); Cox e Fine-Gray aproximado com óbito competitivo; validação temporal 2023 → 2024.
-- **Simulação:** Markov anual com Monte Carlo; taxas e custos da Nexus, efeitos da literatura.
+- **Cenário exploratório:** Markov anual com Monte Carlo; taxas e custos da Nexus, efeitos da literatura.
 """)
     with c[1]:
         p = painel("hr", "Principais achados: risco ajustado")
         hr = D["hr"].copy()
         hr["mod"] = hr.modelo.str.extract(r"^(Cox causa específica|Fine-Gray|Cox – óbito)")[0].map(
-            {"Cox causa específica": "Reinternação CV (Cox)", "Fine-Gray": "Reinternação CV (Fine-Gray)", "Cox – óbito": "Óbito hospitalar (Cox)"})
+            {"Cox causa específica": "Reinternação CV (Cox)", "Fine-Gray": "Reinternação CV (Fine-Gray aprox.)", "Cox – óbito": "Óbito hospitalar (Cox)"})
         hr["exp"] = hr.termo.str.replace("multimorb_", "").str.replace("entrada_", "")
         hr["rot"] = hr["mod"] + " · " + hr["exp"]
-        hr = hr[~((hr["mod"] == "Reinternação CV (Fine-Gray)") & (hr["exp"] == "Chegada tardia"))].iloc[::-1]
+        hr = hr[~((hr["mod"] == "Reinternação CV (Fine-Gray aprox.)") & (hr["exp"] == SEM_REG))].iloc[::-1]
         fig = go.Figure(go.Scatter(x=hr.HR, y=hr.rot, mode="markers", marker=dict(color=[VERMELHO if l > 1 else NAVY for l in hr.ic_inf], size=10),
                                    error_x=dict(type="data", symmetric=False, array=hr.ic_sup - hr.HR, arrayminus=hr.HR - hr.ic_inf, color=NAVY2),
                                    text=[f"HR {br(a, 2)} ({br(b, 2)}–{br(cc, 2)})" for a, b, cc in zip(hr.HR, hr.ic_inf, hr.ic_sup)], hoverinfo="text"))
         fig.add_vline(x=1, line_dash="dash", line_color="#999")
         fig.update_layout(height=280, margin=dict(l=0, r=10, t=5, b=5), plot_bgcolor="#fff", paper_bgcolor="#fff", font=dict(color=NAVY, size=11),
-                          xaxis=dict(type="log", title="HR (escala log), referência: 1 grupo / seguimento prévio", gridcolor="#eef1f5"))
+                          xaxis=dict(type="log", title="HR (escala log), referência: 1 grupo / com registro prévio", gridcolor="#eef1f5"))
         p.plotly_chart(fig, config=CFG, key="g_hr")
-        p.markdown(f'<div class="nota">Em vermelho, IC 95% acima de 1. OR (logística): chegada tardia e nova revascularização {or_("nova_rvm", "Chegada tardia")}; '
+        p.markdown(f'<div class="nota">Em vermelho, IC 95% acima de 1. OR (logística): ausência de registro prévio e nova revascularização {or_("nova_rvm", SEM_REG)}; '
                    f'3+ grupos e óbito hospitalar {or_("ob365", "3+ grupos")}. Fine-Gray aproximado: óbito competitivo mantido no risco até 365 d.</div>', unsafe_allow_html=True)
 
     c = st.columns([1.25, 1])
@@ -300,7 +308,7 @@ else:
     c = st.columns(3)
     blocos = [("Limitações", "Óbito só hospitalar (sem SIM); medicamento só pela APAC (sem atenção básica nem Farmácia Popular), e dispensação não é uso; "
                "procedimento antes de 2022 ou fora do SUS não é visto; possíveis transferências no dia seguinte à alta; sem LDL e sem fração de ejeção; a simulação depende de premissas externas."),
-              ("Implicações para pacientes, serviços e SUS", "Priorizar os primeiros 90 dias após a alta, os pacientes com 3+ grupos de doença e os que chegam sem acompanhamento prévio; "
+              ("Implicações para pacientes, serviços e SUS", "Priorizar os primeiros 90 dias após a alta, os pacientes com 3+ grupos de doença e os sem registro de acompanhamento cardiometabólico prévio na Nexus/SUS; "
                "garantir a dispensação e a renovação da APAC de estatina; usar a estratificação de risco para coordenar o cuidado entre hospital e atenção primária."),
               ("Próximos passos", "Linkage com o SIM (mortalidade total) e com a atenção básica; sensibilidade sem possíveis transferências e sem procedimento valvar associado; "
                "persistência de atorvastatina nesta coorte; validação externa; piloto do monitoramento digital de adesão.")]
