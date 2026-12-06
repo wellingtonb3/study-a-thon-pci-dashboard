@@ -1,0 +1,7 @@
+etapa,pacientes,excluidos,motivo
+Pacientes na Nexus Cardiometabólico,519015,,
+"Com ao menos 1 AIH (SIH) 2022–2025 (593,690 AIHs)",229458,289557.0,sem internação no SIH
+"Com AIH de angioplastia/revascularização coronária (69,370 AIHs)",53240,176218.0,nenhum procedimento coronário
+1º procedimento coronário entre 01/01/2023 e 30/09/2024,25464,27776.0,"1º procedimento em 2022 (procedimento prévio na janela de exclusão): 12,677; 1º procedimento após 30/09/2024 (sem 12 meses de seguimento): 15,099"
+Adultos (idade índice Nexus 18–120 anos) = coorte índice,25464,0.0,idade fora de 18–120 ou ausente no cadastro
+Alta viva até 30/09/2024 = população de análise,24933,531.0,óbito na internação índice: 292; alta após 30/09/2024 ou sem data de alta: 239

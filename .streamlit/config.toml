@@ -4,3 +4,8 @@ enableCORS = false
 enableXsrfProtection = false
 [browser]
 gatherUsageStats = false
+[theme]
+primaryColor = "#0e8a8f"
+textColor = "#0b3040"
+[client]
+toolbarMode = "minimal"

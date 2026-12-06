@@ -1,0 +1,8 @@
+grupo_proc,pacientes,nova_rvm,ev_cor,cv30,cv365,ob365,custo365
+Angioplastia não primária – DAC estável (proxy de eletiva),4842,11.7,14.6,7.9,26.1,3.4,2534.0
+Angioplastia não primária – Outro CID,180,8.3,13.9,12.2,40.0,6.7,5836.0
+Angioplastia não primária – SCA (urgência),10537,12.6,16.6,9.8,29.3,2.8,2796.0
+Angioplastia primária,4093,13.1,16.8,13.2,31.4,2.5,3153.0
+Revascularização cirúrgica – DAC estável (proxy de eletiva),2122,1.9,3.7,6.5,13.7,3.2,1845.0
+Revascularização cirúrgica – Outro CID,196,2.0,4.1,10.7,27.0,7.7,3808.0
+Revascularização cirúrgica – SCA (urgência),2963,3.2,5.9,7.4,17.4,3.1,2024.0
