@@ -3,6 +3,7 @@ Rodar: streamlit run dashboard/pci_painel.py. Só dados agregados; grupos com me
 import sys, json, base64
 from pathlib import Path
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
@@ -34,6 +35,10 @@ section[data-testid="stSidebar"] {{background:{NAVY};}}
 section[data-testid="stSidebar"] * {{color:#fff !important;}}
 section[data-testid="stSidebar"] [data-baseweb="select"] * {{color:{NAVY} !important;}}
 section[data-testid="stSidebar"] [data-testid="stSelectbox"] div:has(> input) *, section[data-testid="stSidebar"] [data-testid="stSelectbox"] input {{color:{NAVY} !important; -webkit-text-fill-color:{NAVY} !important;}}
+.nfilt {{background:{NAVY2}; border-left:4px solid {TEAL2}; border-radius:8px; padding:0.5rem 0.7rem; margin-top:0.6rem; font-size:0.95rem;}}
+.nfilt b {{font-size:1.25rem;}}
+.nfilt span {{font-size:0.8rem; opacity:.8;}}
+section[data-testid="stSidebar"] [data-testid="stExpander"] details {{border-color:{TEAL2}55;}}
 .logo {{background:#fff; border-radius:10px; padding:0.5rem; margin-bottom:0.6rem;}}
 .logo img {{width:100%;}}
 section[data-testid="stSidebar"] [data-baseweb="tag"] {{background:{TEAL} !important;}}
@@ -118,6 +123,8 @@ def painel(chave, titulo):
 if "entrega" not in st.session_state:
     st.session_state.entrega = "B"
 def ir(x): st.session_state.entrega = x
+for k in [k for k in st.session_state if str(k).startswith("f_")]:
+    st.session_state[k] = st.session_state[k]
 
 topo = st.columns([5.2, 1.4, 1.4], vertical_alignment="center")
 topo[0].markdown('<h1 class="titulo">Trajetória assistencial e reinternação cardiovascular após revascularização coronariana no SUS</h1>', unsafe_allow_html=True)
@@ -131,11 +138,19 @@ with st.sidebar:
     st.markdown("### Study-a-thon 2026\n**Pós-angioplastia / revascularização**")
     st.caption(f"Coorte oficial: {br(R['n_indice'])} pacientes, {br(R['n_alta'])} com alta viva (01/2023–09/2024)")
     st.divider()
-    st.markdown("**Filtros** (Entrega B)")
-    filtros = {c: st.multiselect(r, sorted(cubo[c].dropna().unique()), placeholder="Todos") for c, r in
-               [("regiao", "Região"), ("idade2", "Idade"), ("sexo", "Sexo"), ("entrada", "Registro prévio na Nexus/SUS"),
-                ("multimorb", "Multimorbidade"), ("ator90", "Atorvastatina APAC em 90 d")]}
-    desf = st.selectbox("Desfecho dos gráficos", list(OUTC), format_func=OUTC.get)
+    filtros, desf = {}, "cv365"
+    if st.session_state.entrega == "B":
+        st.markdown("**Filtros**")
+        filtros = {c: st.multiselect(r, sorted(cubo[c].dropna().unique()), placeholder="Todos", key=f"f_{c}") for c, r in
+                   [("regiao", "Região"), ("multimorb", "Multimorbidade"), ("entrada", "Registro prévio na Nexus/SUS")]}
+        with st.expander("Mais filtros"):
+            filtros.update({c: st.multiselect(r, sorted(cubo[c].dropna().unique()), placeholder="Todos", key=f"f_{c}") for c, r in
+                            [("idade2", "Idade"), ("sexo", "Sexo"), ("ator90", "Atorvastatina APAC em 90 d")]})
+        desf = st.selectbox("Desfecho dos gráficos", list(OUTC), format_func=OUTC.get, key="f_desf")
+        n_f = int(cubo[np.logical_and.reduce([cubo[c].isin(v) if v else np.ones(len(cubo), bool) for c, v in filtros.items()])].pacientes.sum())
+        st.markdown(f'<div class="nfilt"><b>{br(n_f)}</b> pacientes no filtro atual<br><span>de {br(R["n_alta"])} com alta viva</span></div>', unsafe_allow_html=True)
+    else:
+        st.markdown("**Entrega A** usa sempre a coorte oficial completa, sem filtros. Os filtros ficam na Entrega B.")
     st.divider()
     st.caption("Dados agregados. Grupos com menos de 10 pacientes são suprimidos.")
 
