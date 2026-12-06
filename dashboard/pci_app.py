@@ -33,6 +33,7 @@ header[data-testid="stHeader"] {{background:transparent; height:2.4rem;}}
 section[data-testid="stSidebar"] {{background:{NAVY};}}
 section[data-testid="stSidebar"] * {{color:#fff !important;}}
 section[data-testid="stSidebar"] [data-baseweb="select"] * {{color:{NAVY} !important;}}
+section[data-testid="stSidebar"] [data-testid="stSelectbox"] div:has(> input) *, section[data-testid="stSidebar"] [data-testid="stSelectbox"] input {{color:{NAVY} !important; -webkit-text-fill-color:{NAVY} !important; fill:{NAVY} !important;}}
 .logo {{background:#fff; border-radius:10px; padding:0.5rem; margin-bottom:0.6rem;}}
 .logo img {{width:100%;}}
 section[data-testid="stSidebar"] [data-baseweb="tag"] {{background:{TEAL} !important;}}
