@@ -121,7 +121,7 @@ def painel(chave, titulo):
 
 
 if "entrega" not in st.session_state:
-    st.session_state.entrega = "B"
+    st.session_state.entrega = "A"
 def ir(x): st.session_state.entrega = x
 for k in [k for k in st.session_state if str(k).startswith("f_")]:
     st.session_state[k] = st.session_state[k]
