@@ -41,7 +41,7 @@ section[data-testid="stSidebar"] [data-baseweb="tag"] * {{color:#fff !important;
 h1.titulo {{color:{NAVY}; font-size:1.75rem; margin:0; padding:0.2rem 0;}}
 .pergunta {{background:{NAVY}; border-left:8px solid {TEAL}; border-radius:10px; padding:0.8rem 1.2rem; margin:0.3rem 0 0.9rem; box-shadow:0 2px 6px rgba(11,48,64,.25);}}
 .pergunta .rot {{color:{TEAL2} !important; font-size:0.78rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; display:block; margin-bottom:0.2rem;}}
-.pergunta .txt {{color:#fff !important; font-size:1.08rem; font-weight:700; line-height:1.4;}}
+.pergunta .txt {{color:#fff !important; font-size:1.02rem; font-weight:400; line-height:1.4;}}
 .kpi {{background:{NAVY}; color:#fff; border-radius:10px; padding:0.55rem 0.7rem; height:100%; box-shadow:0 2px 4px rgba(0,0,0,.15);}}
 .kpi .v {{font-size:1.55rem; font-weight:700; line-height:1.2;}}
 .kpi .l {{font-size:0.78rem; opacity:.9;}}
