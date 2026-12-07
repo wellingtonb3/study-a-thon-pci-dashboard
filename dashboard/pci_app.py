@@ -57,6 +57,7 @@ h1.titulo {{color:{NAVY}; font-size:1.75rem; margin:0; padding:0.2rem 0;}}
 [class*="st-key-p_"] {{background:#fff; border-radius:12px; padding:0.6rem 0.8rem 0.4rem; box-shadow:0 1px 3px rgba(0,0,0,.12);}}
 .pt {{color:{NAVY}; font-weight:700; font-size:0.98rem; margin-bottom:0.2rem;}}
 .nota {{color:#5a6b7d; font-size:0.74rem;}}
+.aviso {{background:#fdf1ec; border-left:4px solid {VERMELHO}; border-radius:6px; padding:0.45rem 0.8rem; margin:0.1rem 0 0.6rem; color:{NAVY}; font-size:0.85rem;}}
 .ins {{background:#fff; border-top:5px solid {TEAL}; border-radius:10px; padding:0.6rem 0.8rem; color:{NAVY}; font-size:0.86rem; height:100%;}}
 .ins b {{font-size:0.95rem;}}
 table.picot {{width:100%; border-collapse:collapse; font-size:0.85rem; color:{NAVY};}}
@@ -223,6 +224,7 @@ if st.session_state.entrega == "B":
         p.markdown(f'<div class="nota"><b>{br(tot, 1)}%</b> no filtro atual. Registro mensal de dispensação da APAC; atenção básica e Farmácia Popular não aparecem.</div>', unsafe_allow_html=True)
 
     p = painel("sim", "Cenário exploratório (fora da pergunta principal): prevenção secundária por 1.000 pacientes (Markov + Monte Carlo, 2.000 simulações)")
+    p.markdown('<div class="aviso">Cenário exploratório construído com modelo de Markov e simulação de Monte Carlo. Os resultados dependem das premissas de adesão, eficácia, custos e transições entre estados. Não representam efeitos observados na coorte Nexus nem estimativas de impacto real de implementação.</div>', unsafe_allow_html=True)
     c = p.columns([1.6, 1, 1, 1, 1.3])
     nome = c[0].selectbox("Cenário", list(CENARIOS)); base = CENARIOS[nome]
     adesao = c[1].slider("Adesão", 0.3, 1.0, float(base["adesao"]), 0.05)
