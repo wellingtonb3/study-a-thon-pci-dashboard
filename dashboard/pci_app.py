@@ -17,7 +17,8 @@ S = RAIZ / "saidas/pci"; K = S / "complementos"; V = S / "validacao"
 NAVY, NAVY2, TEAL, TEAL2, VERMELHO, FUNDO = "#0b3040", "#0f5566", "#0e8a8f", "#7cc3c0", "#b23c1a", "#eaf1f2"
 FONTE = ("Fonte: Precision Data, coorte Nexus Cardiometabólico (SIH/SUS e SIA/SUS, DATASUS), 2022–2025. "
          "Oliveira JCB et al. Pharmacoepidemiol Drug Saf. 2026;35(6):e70391.")
-SEM_REG = "Ausência de registro prévio"
+SEM_REG = "Sem registro prévio nas bases analisadas"
+COM_REG = "Com algum registro prévio nas bases analisadas"
 SEM_REG_LONGO = "ausência de registro de acompanhamento cardiometabólico prévio na Nexus/SUS"
 PERGUNTA = ("Em adultos submetidos à primeira revascularização coronariana registrada no SIH/SUS, qual é a associação entre a "
             "ausência de registro de acompanhamento cardiometabólico prévio na Nexus/SUS e a multimorbidade com o risco de primeira "
@@ -39,6 +40,8 @@ section[data-testid="stSidebar"] [data-testid="stSelectbox"] div:has(> input) *,
 .nfilt b {{font-size:1.25rem;}}
 .nfilt span {{font-size:0.8rem; opacity:.8;}}
 section[data-testid="stSidebar"] [data-testid="stExpander"] details {{border-color:{TEAL2}55;}}
+section[data-testid="stSidebar"] [data-testid="stMultiSelect"] span[data-tag] {{white-space:normal !important; height:auto !important; padding-top:3px; padding-bottom:3px;}}
+section[data-testid="stSidebar"] [data-testid="stMultiSelect"] span[data-tag] > span {{white-space:normal !important; overflow:visible !important; text-overflow:clip !important; line-height:1.25;}}
 .logo {{background:#fff; border-radius:10px; padding:0.5rem; margin-bottom:0.6rem;}}
 .logo img {{width:100%;}}
 section[data-testid="stSidebar"] [data-baseweb="tag"] {{background:{TEAL} !important;}}
@@ -76,7 +79,7 @@ def dados():
     for k, v in out.items():
         if isinstance(v, pd.DataFrame):
             for c in v.select_dtypes("object"):
-                v[c] = v[c].str.replace("Chegada tardia", SEM_REG, regex=False).str.replace("Seguimento prévio", "Com registro prévio", regex=False)
+                v[c] = v[c].str.replace("Chegada tardia", SEM_REG, regex=False).str.replace("Seguimento prévio", COM_REG, regex=False)
     return out
 
 
@@ -102,10 +105,16 @@ def kpi(col, valor, rotulo, sub=""):
     col.markdown(f'<div class="kpi"><div class="v">{valor}</div><div class="l">{rotulo}</div><div class="s">{sub}</div></div>', unsafe_allow_html=True)
 
 
+def quebra(t, n=22):
+    if len(t) <= n: return t
+    i = t.rfind(" ", 0, len(t) // 2 + 6)
+    return t[:i] + "<br>" + t[i + 1:] if i > 0 else t
+
+
 def barras(df, x, y, fmt="{:.1f}%", h=250, destaque=True, ordenar=True):
     df = df.sort_values(x, ascending=True) if ordenar else df.iloc[::-1]
     cores = [VERMELHO if (destaque and v == df[x].max()) else NAVY for v in df[x]]
-    fig = go.Figure(go.Bar(x=df[x], y=df[y].astype(str), orientation="h", marker_color=cores,
+    fig = go.Figure(go.Bar(x=df[x], y=[quebra(v) for v in df[y].astype(str)], orientation="h", marker_color=cores,
                            text=[fmt.format(v).replace(".", ",") for v in df[x]], textposition="outside", cliponaxis=False))
     fig.update_layout(height=h, margin=dict(l=0, r=40, t=5, b=5), plot_bgcolor="#fff", paper_bgcolor="#fff",
                       xaxis=dict(visible=False, range=[0, df[x].max() * 1.22 if len(df) else 1]), yaxis=dict(tickfont=dict(size=11, color=NAVY)),
@@ -180,7 +189,7 @@ if st.session_state.entrega == "B":
     with c[1]:
         p = painel("en", f"{OUTC[desf]} por registro de acompanhamento prévio"); g = por("entrada")
         p.plotly_chart(barras(g, "pct", "entrada"), config=CFG, key="g_en")
-        p.markdown('<div class="nota">Ausência de registro prévio = ausência de registro de acompanhamento cardiometabólico prévio na Nexus/SUS: sem registro cardiometabólico antes de 2022 e sem atendimento no SIA nos 12 meses anteriores.</div>', unsafe_allow_html=True)
+        p.markdown('<div class="nota">Sem registro prévio nas bases analisadas = sem registro cardiometabólico na Nexus antes de 2022 e sem atendimento no SIA/SUS nos 12 meses anteriores. Ausência de registro não significa necessariamente ausência de acompanhamento.</div>', unsafe_allow_html=True)
     with c[2]:
         p = painel("rg", f"{OUTC[desf]} por região"); g = por("regiao")
         p.plotly_chart(barras(g, "pct", "regiao"), config=CFG, key="g_rg")
@@ -262,7 +271,7 @@ else:
                        f"01/01/2023 e 30/09/2024: {br(R['n_indice'])} pacientes, {br(R['n_alta'])} altas vivas."),
                  ("E", f"Ausência de registro de acompanhamento cardiometabólico prévio na Nexus/SUS (sem registro cardiometabólico antes de 2022 e sem atendimento "
                        f"no SIA/SUS nos 12 meses anteriores; {br(R['pct_tardia'], 1)}%) e carga de multimorbidade (2 ou 3+ grupos de doenças)."),
-                 ("C", "Com registro prévio; 1 grupo de doenças."),
+                 ("C", "Com algum registro prévio nas bases analisadas; 1 grupo de doenças."),
                  ("O", "Primário: primeira reinternação cardiovascular (AIH com CID I00–I99) em até 365 dias após a alta. Secundários: novo evento coronariano, "
                        "nova revascularização, óbito hospitalar, dispensação de atorvastatina pela APAC e custos hospitalares."),
                  ("T", "365 dias após a alta (seguimento até 09/2025).")]
@@ -303,9 +312,9 @@ else:
                                    text=[f"HR {br(a, 2)} ({br(b, 2)}–{br(cc, 2)})" for a, b, cc in zip(hr.HR, hr.ic_inf, hr.ic_sup)], hoverinfo="text"))
         fig.add_vline(x=1, line_dash="dash", line_color="#999")
         fig.update_layout(height=280, margin=dict(l=0, r=10, t=5, b=5), plot_bgcolor="#fff", paper_bgcolor="#fff", font=dict(color=NAVY, size=11),
-                          xaxis=dict(type="log", title="HR (escala log), referência: 1 grupo / com registro prévio", gridcolor="#eef1f5"))
+                          xaxis=dict(type="log", title="HR (escala log)", gridcolor="#eef1f5"))
         p.plotly_chart(fig, config=CFG, key="g_hr")
-        p.markdown(f'<div class="nota">Em vermelho, IC 95% acima de 1. OR (logística): ausência de registro prévio e nova revascularização {or_("nova_rvm", SEM_REG)}; '
+        p.markdown(f'<div class="nota">Referência: 1 grupo de doenças; com algum registro prévio nas bases analisadas. Em vermelho, IC 95% acima de 1. OR (logística): sem registro prévio e nova revascularização {or_("nova_rvm", SEM_REG)}; '
                    f'3+ grupos e óbito hospitalar {or_("ob365", "3+ grupos")}. Fine-Gray aproximado: óbito competitivo mantido no risco até 365 d.</div>', unsafe_allow_html=True)
 
     c = st.columns([1.25, 1])
