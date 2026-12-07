@@ -135,7 +135,6 @@ h2.pt { color: var(--painel-texto); font-size: 1.05rem; font-weight: 700; line-h
 .tabela-scroll td:not(:first-child) { font-variant-numeric: tabular-nums; }
 .tabela-scroll .tabela-densa { min-width: 38rem; }
 .tabela-scroll .tabela-validacao { min-width: 26rem; }
-.tabela-scroll .tabela-auditoria { min-width: 20rem; }
 .orientacao-tabela { color: #4f6871; display: none; font-size: 0.8rem; margin: 0 0 0.35rem; }
 table.picot td { border-bottom: 1px solid #dde3ea; padding: 0.45rem 0.55rem; vertical-align: top; overflow-wrap: anywhere; }
 table.picot td.k { color: var(--painel-foco); font-weight: 750; width: 2rem; }
@@ -151,9 +150,6 @@ table.picot td.k { color: var(--painel-foco); font-weight: 750; width: 2rem; }
 }
 @container painel (max-width: 29rem) {
     .orientacao-tabela--validacao { display: block; }
-}
-@container painel (max-width: 22rem) {
-    .orientacao-tabela--auditoria { display: block; }
 }
 @container painel (max-width: 21rem) {
     .kpi, .ins, [class*="st-key-p_"] { padding-inline: 0.65rem; }

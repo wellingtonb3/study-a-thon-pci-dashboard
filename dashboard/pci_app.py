@@ -285,7 +285,7 @@ else:
         picot = [("P", f"Adultos da Nexus com primeira AIH de angioplastia ou cirurgia de revascularização identificada desde 2022 "
                        f"e admissão índice de 01/01/2023 a 30/09/2024. Foram {br(R['n_indice'])} internações índice e "
                        f"{br(R['n_alta'])} altas vivas elegíveis."),
-                 ("E", f"Ausência de registro prévio nas bases analisadas ({br(R['pct_tardia'], 1)}%) e 2 ou 3+ grupos "
+                 ("I", f"Exposições observadas: ausência de registro prévio nas bases analisadas ({br(R['pct_tardia'], 1)}%) e 2 ou 3+ grupos "
                        f"cardiometabólicos registrados até a alta. {DEFINICAO_REGISTRO}"),
                  ("C", "Algum registro prévio nas bases analisadas e 1 grupo de doenças, respectivamente."),
                  ("O", "Primeira reinternação cardiovascular registrada, definida por nova AIH com CID-10 principal I00–I99. "
@@ -381,34 +381,16 @@ else:
         ["Desfecho", "Pacientes", "Observado", "Previsto", "O/E", "AUC"], axis=1), "Validação temporal", "validacao")
     p.caption("Calibração boa. Discriminação modesta para eventos e melhor para óbito hospitalar.")
 
-    with st.expander("Metodologia e checagens da coorte original"):
-        st.markdown("**Registro prévio**")
-        st.caption(DEFINICAO_REGISTRO + " A data do SIA representa o primeiro dia da competência mensal, "
-                   "e a regra oficial pode incluir o mês da internação índice.")
-        tabela(st, pd.DataFrame([
-            ("Sem registro", "3.270", "14.702"),
-            ("Com registro", "916", "6.045"),
-        ], columns=["Histórico cardiometabólico antes de 2022", "Sem SIA BI/AM/AQ", "Com SIA BI/AM/AQ"]),
-               "Registro prévio", "auditoria")
-        st.caption("Pela regra oficial, 3.270 de 24.933 eram classificados sem registro prévio. Com 12 competências "
-                   "completas anteriores ao mês índice, foram 5.664 com BI/AM/AQ e 4.682 com todas as sub-bases SIA.")
-        st.markdown("**Primeira reinternação cardiovascular registrada**")
-        tabela(st, pd.DataFrame([
-            ("A partir do dia seguinte à alta", "2.355 / 24.933 (9,4%)", "6.570 / 24.933 (26,4%)"),
-            ("A partir de dois dias após a alta", "1.734 / 24.933 (7,0%)", "6.076 / 24.933 (24,4%)"),
-            ("Regra oficial, excluindo dia seguinte em outro CNES", "2.335 / 24.933 (9,4%)", "6.555 / 24.933 (26,3%)"),
-        ], columns=["Regra", "Até 30 dias", "Até 365 dias"]), "Primeira reinternação cardiovascular", "auditoria")
-        st.markdown("**Elegibilidade à Nexus na alta**")
-        st.caption("Na sensibilidade com dois dias de registro separados por pelo menos 90 dias, 10.551 de 24.933 "
-                   "já preenchiam o critério na alta. Nesse subconjunto, o HR ajustado da ausência de registro prévio "
-                   "foi 0,94 (IC 95% 0,78–1,14). A regra de 90 dias é a convenção dessa análise de sensibilidade.")
-        st.caption("O guia da Nexus descreve três meses. Adicionar três meses à primeira data dá 10.523 elegíveis. "
-                   "Contar três mudanças de mês dá 10.604. O algoritmo de seleção da organizadora ainda precisa ser confirmado.")
-        st.caption("Fonte das sensibilidades ajustadas: double check da equipe. As contagens de registro prévio e "
-                   "de reinternação apresentadas aqui foram conferidas nos Parquet.")
-
-    with st.expander("Abstract da Entrega A"):
-        st.markdown((RAIZ / "docs" / "abstract.md").read_text(encoding="utf-8"))
+    with st.expander("Análises de sensibilidade"):
+        st.markdown(
+            "- **Janela de reinternação.** Contando a partir do segundo dia após a alta, a reinternação "
+            "cardiovascular foi de **7,0% em 30 dias** e **24,4% em 365 dias**. Pela regra principal, "
+            "que começa no dia seguinte à alta, foi de **9,4%** e **26,4%**, respectivamente.\n"
+            "- **Elegibilidade à Nexus na alta.** Ao restringir a análise às 10.551 pessoas com dois "
+            "registros cardiometabólicos até a alta, separados por pelo menos 90 dias, o HR ajustado "
+            "da ausência de registro prévio passou de **1,10** (IC 95% 1,03–1,19) para "
+            "**0,94** (IC 95% 0,78–1,14)."
+        )
 
     blocos = [("Limitações", "Óbito só hospitalar (sem SIM); medicamento só pela APAC (sem atenção básica nem Farmácia Popular), e dispensação não é uso; "
                "procedimentos fora da janela observada, possíveis transferências e critérios de inclusão da Nexus que podem utilizar registros posteriores à alta."),
