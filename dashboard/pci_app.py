@@ -224,7 +224,7 @@ if st.session_state.entrega == "B":
         p.markdown(f'<div class="nota"><b>{br(tot, 1)}%</b> no filtro atual. Registro mensal de dispensação da APAC; atenção básica e Farmácia Popular não aparecem.</div>', unsafe_allow_html=True)
 
     p = painel("sim", "Cenário exploratório (fora da pergunta principal): prevenção secundária por 1.000 pacientes (Markov + Monte Carlo, 2.000 simulações)")
-    p.markdown('<div class="aviso">Cenário exploratório construído com modelo de Markov e simulação de Monte Carlo. Os resultados dependem das premissas de adesão, eficácia, custos e transições entre estados. Não representam efeitos observados na coorte Nexus nem estimativas de impacto real de implementação.</div>', unsafe_allow_html=True)
+    p.markdown('<div class="aviso"><b>Nota metodológica:</b> Cenário exploratório baseado em modelo de Markov e simulação de Monte Carlo (2.000 iterações). Os resultados são projeções, não efeitos observados na coorte Nexus. Dependem das premissas de eficácia, adesão, custos e transições entre estados. O modelo não demonstra a efetividade real de um aplicativo nem representa uma avaliação econômica definitiva. Consulte as fontes e premissas utilizadas.</div>', unsafe_allow_html=True)
     c = p.columns([1.6, 1, 1, 1, 1.3])
     nome = c[0].selectbox("Cenário", list(CENARIOS)); base = CENARIOS[nome]
     adesao = c[1].slider("Adesão", 0.3, 1.0, float(base["adesao"]), 0.05)
