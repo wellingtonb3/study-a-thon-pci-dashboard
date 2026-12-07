@@ -42,11 +42,12 @@ def dados():
     out = dict(cubo=cubo, desc=pd.read_csv(S / "descritivo.csv"),
                 par=json.load(open(S / "parametros_markov.json")), res=json.load(open(S / "resumo.json")),
                proc=pd.read_csv(K / "A_tipo_procedimento.csv"),
-                hr=pd.read_csv(K / "B_sobrevida_hr.csv"), cif=pd.read_csv(K / "B_incidencia_acumulada.csv"),
+                hr=pd.read_csv(K / "B_sobrevida_hr.csv"), cnes=pd.read_csv(K / "B_cox_cnes.csv"),
+                cif=pd.read_csv(K / "B_incidencia_acumulada.csv"),
                 val=pd.read_csv(K / "C_validacao_temporal.csv"), fluxo=pd.read_csv(V / "fluxo_selecao.csv"))
     for k, v in out.items():
         if isinstance(v, pd.DataFrame):
-            for c in v.select_dtypes(include=["object", "str"]):
+            for c in v.select_dtypes(include=["object", "string"]):
                 v[c] = v[c].str.replace("Chegada tardia", SEM_REG, regex=False).str.replace("Seguimento prévio", COM_REG, regex=False)
     return out
 
@@ -268,12 +269,12 @@ if st.session_state.entrega == "B":
     st.caption(f"Achados da coorte original completa · {br(R['n_alta'])} altas vivas")
     ins = [("Desfecho primário", f"{br(g_('todos', 'Todos', 'cv365'), 1)}% tiveram reinternação cardiovascular registrada "
             f"em 365 dias. Nos primeiros 30 dias, foram {br(g_('todos', 'Todos', 'cv30'), 1)}%."),
-           ("Multimorbidade", f"Reinternação CV de {br(g_('multimorb', '1 grupo', 'cv365'), 1)}% (1 grupo) a {br(g_('multimorb', '3+ grupos', 'cv365'), 1)}% (3+ grupos); "
+           ("Multimorbidade", f"Reinternação CV de {br(g_('multimorb', '1 grupo', 'cv365'), 1)}% (1 grupo) a {br(g_('multimorb', '3+ grupos', 'cv365'), 1)}% (3+ grupos). "
             f"A razão de subdistribuição ajustada foi {hr_('Fine-Gray', 'multimorb_3+ grupos')} (IC 95%), com resultado inconclusivo."),
            (SEM_REG, f"Para reinternação registrada, HR ajustado {hr_('Cox causa', 'entrada_' + SEM_REG)} (IC 95%). "
             "Entre os já elegíveis à Nexus na alta, o HR foi 0,94 (0,78–1,14)."),
            ("Transição do cuidado", f"{br(R['pct_ator90'], 1)}% tinham registro mensal de dispensação de atorvastatina pela APAC "
-            "na janela pós-alta. Oportunidade para reconciliação "
+            "em até 90 dias após a alta. Oportunidade para reconciliação "
             "medicamentosa, orientação farmacêutica e seguimento precoce.")]
     destaques(ins)
 
@@ -315,7 +316,8 @@ else:
 - **Índice** · A primeira AIH elegível foi selecionada por nove códigos SIGTAP em qualquer linha da AIH. Empates de data foram resolvidos pelo menor identificador de AIH.
 - **Desfecho primário** · Primeira nova AIH com CID-10 principal I00–I99, a partir do dia seguinte à alta e até o dia 365.
 - **Modelos** · Cox de causa específica e análise da subdistribuição com óbito hospitalar registrado como evento competitivo. As exposições foram ajustadas entre si e por idade, sexo, região, tipo de procedimento, diabetes, insuficiência cardíaca, diálise e internação prévia.
-- **Óbito no indicador descritivo** · AIH com registro de óbito iniciada após a alta índice e dentro de 365 dias. A convenção exata do tempo de óbito nos modelos requer o script de origem dos agregados.
+- **Óbito no indicador descritivo** · AIH com registro de óbito iniciada após a alta índice e dentro de 365 dias. Nos modelos, a AIH com óbito deve começar nos dias 1–365. O tempo vai até a saída, truncada no dia 365. Nos 26 empates de tempo analítico, contou-se a reinternação CV. O óbito ocorreu nessa internação.
+- **Outros desfechos** · Reinternação em 30/90 dias e óbito hospitalar são secundários. Comparações de controle, custos e simulações são exploratórios. Os intervalos são nominais, sem ajuste para múltiplas comparações.
 """)
     with c[1]:
         p = painel("hr", "Associações ajustadas")
@@ -325,8 +327,6 @@ else:
         modelo = p.radio("Modelo", list(modelos), horizontal=True, key="modelo_associacao")
         prefixo, medida = modelos[modelo]
         hr = D["hr"][D["hr"].modelo.str.startswith(prefixo)].copy()
-        if prefixo == "Fine-Gray":
-            hr = hr[hr["termo"] != "entrada_" + SEM_REG]
         hr["exposicao"] = hr.termo.str.removeprefix("multimorb_").str.removeprefix("entrada_")
         hr["eixo"] = hr.exposicao.replace({SEM_REG: "Sem registro<br>prévio"})
         fig = go.Figure(go.Scatter(
@@ -353,8 +353,14 @@ else:
         tabela(p, estimativas[["exposicao", "estimativa", "intervalo"]].set_axis(
             ["Exposição", medida, "IC 95%"], axis=1), f"Estimativas ajustadas · {prefixo}", "estimativas")
         p.caption("Referências: 1 grupo de doenças e algum registro prévio nas bases analisadas. O teste de riscos "
-                  "proporcionais indicou variação no tempo para multimorbidade e reinternação. O HR de Cox resume o período.")
-        p.caption("Fine-Gray estima a razão de subdistribuição. Para 3+ grupos, o IC 95% da estimativa de reinternação inclui 1.")
+                  "proporcionais indicou variação temporal para 2 grupos (p = 0,0005) e 3+ grupos (p = 0,0013). O HR de Cox resume o ano.")
+        cif365 = D["cif"].query("desfecho == 'Reinternação CV' and dia == 365").set_index("multimorb").cif_pct
+        dif = cif365["3+ grupos"] - cif365["1 grupo"]
+        p.caption(f"Em 365 dias, a incidência acumulada bruta de reinternação foi {br(cif365['3+ grupos'], 1)}% "
+                  f"com 3+ grupos e {br(cif365['1 grupo'], 1)}% com 1 grupo. Diferença de {br(dif, 1)} pontos percentuais.")
+        if prefixo == "Fine-Gray":
+            p.caption("Com 3+ grupos, o IC 95% inclui 1. No grupo sem registro prévio ocorreram 17 óbitos competitivos. "
+                      "Para essa exposição, Fine-Gray e Cox coincidem a três casas decimais (1,105, IC 95% 1,029–1,187).")
 
     p = painel("tab", "Trajetória em 12 meses · resultados brutos")
     t = desc[desc.variavel.isin(["todos", "entrada", "multimorb", "procedimento"])].copy()
@@ -389,14 +395,46 @@ else:
             "- **Elegibilidade à Nexus na alta.** Ao restringir a análise às 10.551 pessoas com dois "
             "registros cardiometabólicos até a alta, separados por pelo menos 90 dias, o HR ajustado "
             "da ausência de registro prévio passou de **1,10** (IC 95% 1,03–1,19) para "
-            "**0,94** (IC 95% 0,78–1,14)."
+            "**0,94** (IC 95% 0,78–1,14). Para 3+ grupos versus 1, o HR de reinternação foi **1,65** (1,41–1,94) nesse recorte.\n"
+            "- **Competências completas do SIA.** Excluindo o mês índice e usando 12 meses completos, "
+            "5.664 ficaram sem registro prévio com BI/AM/AQ (HR 1,12, IC 95% 1,06–1,19) e 4.682 com todas as sub-bases "
+            "(HR 1,17, IC 95% 1,10–1,24).\n"
+            "- **Possíveis transferências.** Excluindo somente a AIH no dia seguinte em outro CNES, "
+            "6.555/24.933 tiveram reinternação em 365 dias (26,3%, ante 26,4%).\n"
+            "- **Procedimento valvar associado.** A definição isolada, com códigos coronários ampliados e exclusão de AIH valvar, resultou em 24.796 altas vivas. Os HR principais se referem às 24.933 altas originais.\n"
+            "- **Óbito hospitalar.** Para 3+ grupos versus 1, o HR foi 3,06 (IC 95% 2,32–4,03). "
+            "Contando os diagnósticos apenas antes da internação índice, foi 1,80 (1,28–2,53).\n"
+            "- **Confundimento não medido.** Para ausência de registro e reinternação, o E-value aproximado foi 1,35 "
+            "(1,16 para o limite inferior). Associações dessa magnitude de um confundidor com a exposição e o "
+            "desfecho, além do ajuste realizado, poderiam explicar o achado.\n"
+            "- **Desfecho de controle exploratório.** Em 365 dias, quem não tinha registro prévio apresentou menos "
+            "reinternação não cardiovascular (9,4% versus 13,1%) e mais cardiovascular (27,7% versus 26,1%). "
+            "As direções opostas enfraquecem a hipótese de menor uso geral do SUS como única explicação."
         )
+
+        st.markdown("**Correlação entre pacientes do mesmo hospital.** Na reconstrução do Cox de reinternação, "
+                    "24.930 pacientes de 239 hospitais tinham CNES índice identificado (6.570 eventos). "
+                    "Os dois intervalos abaixo usam os mesmos pacientes, covariáveis e coeficientes.")
+        robusto = D["cnes"]
+        nomes = {"sem_registro": "Sem registro prévio", "dois_grupos": "2 grupos", "tres_mais": "3+ grupos"}
+        quadro = pd.DataFrame({
+            "Exposição": robusto.termo.map(nomes),
+            "HR": robusto.HR.map(lambda v: br(v, 2)),
+            "IC 95% convencional": [f"{br(a, 2)}–{br(b, 2)}" for a, b in zip(robusto.ic_inf_conv, robusto.ic_sup_conv)],
+            "IC 95% por CNES": [f"{br(a, 2)}–{br(b, 2)}" for a, b in zip(robusto.ic_inf, robusto.ic_sup)],
+        })
+        tabela(st, quadro, "Cox de reinternação por hospital índice", "estimativas")
+        st.caption("Para 3+ grupos versus 1, o intervalo robusto inclui 1. A correlação por hospital "
+                   "aumenta a incerteza sobre a associação com reinternação.")
+
+    st.download_button("Baixar checklist RECORD/STROBE (PDF)", (RAIZ / "docs/checklist-record-strobe.pdf").read_bytes(),
+                       file_name="checklist-record-strobe.pdf", mime="application/pdf")
 
     blocos = [("Limitações", "Óbito só hospitalar (sem SIM); medicamento só pela APAC (sem atenção básica nem Farmácia Popular), e dispensação não é uso; "
                "procedimentos fora da janela observada, possíveis transferências e critérios de inclusão da Nexus que podem utilizar registros posteriores à alta."),
               ("Implicações para pacientes, serviços e SUS", "A frequência de reinternação no primeiro mês sustenta avaliar uma estratégia de contato precoce "
                "e coordenação entre hospital e atenção primária. O benefício de uma intervenção pós-alta ainda precisa ser avaliado."),
-              ("Próximos passos", "Linkage com o SIM (mortalidade total) e com a atenção básica; sensibilidade sem possíveis transferências e sem procedimento valvar associado; "
+              ("Próximos passos", "Linkage com o SIM (mortalidade total) e com a atenção básica; "
                "persistência de atorvastatina nesta coorte; validação externa; piloto do monitoramento digital de adesão.")]
     destaques(blocos)
 
